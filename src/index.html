@@ -400,7 +400,8 @@ function vStaff(){
    <h3 style="margin-top:22px">Ton und Vorlesen</h3>
    <label class="chk"><input type="checkbox" id="fSound" ${S.sound?'checked':''}> <span>Freundlichen Ton abspielen</span></label>
    <label class="chk"><input type="checkbox" id="fSpeak" ${S.speak?'checked':''}> <span>Erinnerung automatisch vorlesen</span></label>
-   <div class="row" style="margin-top:20px"><button class="btn" type="submit">Speichern</button><button class="btn g" type="button" id="lock">${I.lock}Bereich sperren</button></div>
+   <div class="row" style="margin-top:20px"><button class="btn" type="submit">Speichern</button><button class="btn g" type="button" id="lock">${I.lock}Bereich sperren</button><button class="btn g" type="button" id="logout">Gerät abmelden</button></div>
+   <p class="small" style="margin-top:8px">„Gerät abmelden“ entfernt das gespeicherte Passwort. Danach muss es neu eingegeben werden.</p>
    <div class="msg" id="cfgMsg" role="status"></div>
   </form>`;
 }
@@ -449,6 +450,7 @@ $('#app').addEventListener('click',e=>{
   if(t.id==='helpnow'){const n=nowMin(),i=instances().find(x=>x.type==='med'&&['due','missed','later'].includes(status(x,n)));mark(i?i.key:'h'+n,'help');toast('Die Betreuung sieht das in ihrer Übersicht. Bitte sprechen Sie auch jemanden an.');render();return}
   if(t.dataset.pin!==undefined){const k=t.dataset.pin;if(k==='⌫')pinIn=pinIn.slice(0,-1);else if(pinIn.length<4)pinIn+=k;
     if(pinIn.length===4){if(pinIn===PIN){try{sessionStorage.setItem('tb-staff','1')}catch(err){window._staff=true}pinIn=''}else{pinIn='';toast('PIN falsch. Bitte noch einmal.')}}render();return}
+  if(t.id==='logout'){try{localStorage.removeItem('tb-login')}catch(err){}location.reload();return}
   if(t.id==='lock'){try{sessionStorage.removeItem('tb-staff')}catch(err){}window._staff=false;render();return}
   if(t.id==='tDrink'||t.id==='tMed'){unlock();const n=nowMin();openPop(t.id==='tDrink'?{key:'test-d',type:'drink',min:n,title:'Trinken',text:'Test'}:{...(instances().find(i=>i.type==='med')||{}),key:'test-m',min:n});return}
   if(t.id==='reset'){S.log={date:todayStr(),glasses:0,items:{}};shown.clear();save();render();toast('Der heutige Tag ist zurückgesetzt.');return}

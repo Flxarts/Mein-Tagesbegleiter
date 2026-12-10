@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mein Tagesbegleiter – Anmelden</title>
+<style>
+:root{color-scheme:light dark;--navy:#144995;--or:#FF7400;--deep:#0b2a5c;
+  --bg:light-dark(#ffffff,#0a1629);--ink:light-dark(#0d1f3c,#eef3fb);--line:light-dark(#cfdbef,#2a4574);--mut:light-dark(#4a5c7a,#a9b8d4)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:20px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--navy);color:#fff;padding:22px max(5vw,16px);font-weight:700;font-size:20px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,440px);justify-content:center;align-content:center;padding:24px 16px}
+form{width:100%;max-width:440px;border-top:14px solid var(--or);border-radius:28px;padding:28px 24px;box-shadow:0 10px 40px rgba(11,42,92,.15);background:light-dark(#fff,#102142)}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px}
+p{margin:0 0 18px;color:var(--mut)}
+label{display:block;font-weight:700;margin-bottom:6px}
+.pw{display:flex;gap:8px}
+input[type=password],input[type=text]{flex:1;min-width:0;min-height:60px;border:3px solid var(--line);border-radius:16px;padding:8px 14px;font:inherit;font-size:22px;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer}
+.show{border:3px solid var(--line);background:transparent;color:var(--ink);border-radius:16px;padding:0 14px;font-size:17px;font-weight:700}
+.chk{display:flex;gap:12px;align-items:center;margin:16px 0;font-size:18px}
+.chk input{width:28px;height:28px}
+.go{width:100%;min-height:68px;border:0;border-radius:18px;background:var(--navy);color:#fff;font-size:24px;font-weight:700}
+.go:disabled{opacity:.6}
+.msg{min-height:1.5em;margin-top:12px;font-weight:700;color:light-dark(#a33a00,#ffb27a)}
+:focus-visible{outline:4px solid var(--or);outline-offset:3px}
+small{display:block;margin-top:14px;font-size:15px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>Mein Tagesbegleiter</header>
+<main>
+<form id="f" autocomplete="on">
+  <h1>Willkommen!</h1>
+  <p>Bitte geben Sie das Passwort ein.</p>
+  <label for="pw">Passwort</label>
+  <div class="pw"><input id="pw" type="password" autocomplete="current-password" required autofocus><button type="button" class="show" id="show" aria-pressed="false">Zeigen</button></div>
+  <label class="chk"><input type="checkbox" id="keep" checked> Auf diesem Gerät angemeldet bleiben</label>
+  <button class="go" id="go">Anmelden</button>
+  <div class="msg" id="msg" role="alert"></div>
+  <small>Das Passwort bekommen Sie von der Betreuung.</small>
+</form>
+</main>
+<script>
+{
+const D="__PAYLOAD__";
+const K='tb-login';
+const u8=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+const $=s=>document.querySelector(s);
+async function derive(pw){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:u8(D.salt),iterations:D.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']);
+}
+async function open(key){
+  if(document.readyState!=='complete')await new Promise(r=>addEventListener('load',r,{once:true}));
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(D.iv)},key,u8(D.ct));
+  const html=new TextDecoder().decode(pt);
+  document.open();document.write(html);document.close();
+}
+async function tryStored(){
+  let s=null;try{s=JSON.parse(localStorage.getItem(K))}catch(e){}
+  if(!s||s.salt!==D.salt)return;
+  try{const key=await crypto.subtle.importKey('raw',u8(s.k),{name:'AES-GCM'},false,['decrypt']);await open(key)}
+  catch(e){try{localStorage.removeItem(K)}catch(e2){}}
+}
+$('#show').addEventListener('click',e=>{const i=$('#pw'),on=i.type==='password';i.type=on?'text':'password';e.currentTarget.textContent=on?'Verbergen':'Zeigen';e.currentTarget.setAttribute('aria-pressed',on)});
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();const msg=$('#msg'),go=$('#go');msg.textContent='';
+  if(!window.crypto||!crypto.subtle){msg.textContent='Dieser Browser kann die Seite nicht öffnen. Bitte einen aktuellen Browser verwenden.';return}
+  go.disabled=true;go.textContent='Einen Moment …';
+  try{
+    const key=await derive($('#pw').value);
+    const raw=await crypto.subtle.exportKey('raw',key);
+    await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(D.iv)},key,u8(D.ct));
+    if($('#keep').checked){try{localStorage.setItem(K,JSON.stringify({salt:D.salt,k:b64(raw)}))}catch(err){}}
+    await open(key);
+  }catch(err){
+    msg.textContent='Das Passwort stimmt nicht. Bitte noch einmal versuchen.';
+    go.disabled=false;go.textContent='Anmelden';$('#pw').select();
+  }
+});
+tryStored();
+}
+</script>
+</body>
+</html>
